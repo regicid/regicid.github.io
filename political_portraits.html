@@ -385,6 +385,17 @@ details.cb .cbtext { white-space: normal; }
       <div class="sub" id="out-sub"></div>
       <div class="chart pc-fig" id="byout"></div>
     </section>
+    <section class="card" aria-labelledby="t-lol">
+      <div class="cardhead"><h2 id="t-lol">Each person across newspapers</h2>
+        <div class="seg" id="lol-who" role="group" aria-label="Person shown"></div></div>
+      <div class="sub" id="lol-sub"></div>
+      <div class="chart" id="lolli"></div>
+    </section>
+    <section class="card" aria-labelledby="t-cmp">
+      <div class="cardhead"><h2 id="t-cmp">People compared across newspapers</h2></div>
+      <div class="sub" id="cmp-sub"></div>
+      <div class="chart" id="cmp"></div>
+    </section>
     <section class="card" aria-labelledby="t-heat">
       <div class="cardhead"><h2 id="t-heat">Newspaper by year</h2>
         <div class="row" style="gap:10px 16px">
@@ -726,18 +737,18 @@ function showBanner() { const t = S.apiErr ? API_ERR() : ""; $("demo").hidden = 
 function apiOk() { if (S.apiErr) { S.apiErr = null; showBanner(); } }
 function apiFail(e) {
   S.apiErr = e.message || String(e); showBanner();
-  const ids = S.tab === "corpora" ? ["byout", "heat", "summary"] : S.tab === "pres" ? ["pc-over", "pc-heat", "pc-pca"] : ["timechart", "men"];
+  const ids = S.tab === "corpora" ? ["byout", "lolli", "cmp", "heat", "summary"] : S.tab === "pres" ? ["pc-over", "pc-heat", "pc-pca"] : ["timechart", "men"];
   for (const id of ids) $(id).innerHTML = `<div class="empty">${esc(API_ERR())}</div>`;
-  for (const id of ["out-sub", "heat-sub", "sum-sub", "time-sub", "men-sub", "pc-over-sub", "pc-heat-sub", "pc-pca-sub"]) $(id).textContent = "";
+  for (const id of ["out-sub", "lol-sub", "cmp-sub", "heat-sub", "sum-sub", "time-sub", "men-sub", "pc-over-sub", "pc-heat-sub", "pc-pca-sub"]) $(id).textContent = "";
 }
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const fmt = x => (x >= 0 ? "+" : "−") + dec(Math.abs(x).toFixed(3));
+const fmt = x => !Number.isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + dec(Math.abs(x).toFixed(3));
 let nf = new Intl.NumberFormat(LOC());
 
 const S = {index: null, byKey: new Map(), outlets: [], npSecs: new Map(), secAll: ["politique"], osel: new Set(),
   secs: (() => { try { const v = JSON.parse(localStorage.getItem(LS_SEC) || "null"); if (Array.isArray(v) && v.length) return new Set(v); } catch (e) {} return new Set(["politique"]); })(),
-  sel: [], dim: "valence", res: "year", minn: 10, oset: null, y0: 2008, y1: 2026, Y0: 1944, Y1: 2026, cache: new Map(), done: new Set(), apiErr: null, tab: "top", heat: 0, hmode: "raw", osort: "score",
+  sel: [], dim: "valence", res: "year", minn: 10, oset: null, y0: 2008, y1: 2026, Y0: 1944, Y1: 2026, cache: new Map(), done: new Set(), apiErr: null, tab: "top", heat: 0, lol: 0, hmode: "raw", osort: "score",
   ci: (() => { try { return localStorage.getItem("pp-ci") !== "off"; } catch (e) { return true; } })(),
   adj: (() => { try { return localStorage.getItem("pp-adj") === "rel"; } catch (e) { return false; } })(),
   tgap: false};
@@ -1011,12 +1022,12 @@ function drawMentions(data) {
 }
 function drawOutlets(data) {
   const box = $("byout"); box.innerHTML = ""; setSeg("o-mode", PC.mode); setSeg("hcolor", PC.color);
-  if (S.oset && !S.oset.size) { box.innerHTML = `<div class="empty">${L("Pick at least one newspaper above.", "Choisissez au moins un journal ci-dessus.")}</div>`; $("out-sub").textContent = ""; return; }
-  if (PC.mode === "net" && data.length < 2) { box.innerHTML = `<div class="empty">${L("« Net of paper and person » needs at least two people: with one, nothing is left once the paper and the person are taken out.", "« Net du journal et de la personne » demande au moins deux personnes : avec une seule, il ne reste rien une fois retirés le journal et la personne.")}</div>`; $("out-sub").textContent = ""; return; }
+  if (S.oset && !S.oset.size) { box.innerHTML = `<div class="empty">${L("Pick at least one newspaper above.", "Choisissez au moins un journal ci-dessus.")}</div>`; $("out-sub").textContent = ""; return {msg: box.textContent}; }
+  if (PC.mode === "net" && data.length < 2) { box.innerHTML = `<div class="empty">${L("« Net of paper and person » needs at least two people: with one, nothing is left once the paper and the person are taken out.", "« Net du journal et de la personne » demande au moins deux personnes : avec une seule, il ne reste rien une fois retirés le journal et la personne.")}</div>`; $("out-sub").textContent = ""; return {msg: box.textContent}; }
   const rows = data.map(({k, d}) => {
     const idx = yearCells(d), by = new Map();
     for (const [o, js] of groupBy(idx, j => d.y.o[idx[j]])) { const r = mergeP(k, d, js.map(j => idx[j]), S.dim); if (r && r.n >= S.minn) by.set(o, r); }
-    return {k, name: displayName(k), by, rest: o => mergeP(k, d, idx.filter(i => d.y.o[i] !== o), S.dim)};
+    return {k, name: displayName(k), by, pooled: mergeP(k, d, idx, S.dim), rest: o => mergeP(k, d, idx.filter(i => d.y.o[i] !== o), S.dim)};
   });
   const mx = heatMatrix(rows, PC.mode), first = rows.find(r => mx.outs.some(o => mx.cell.has(o + "|" + r.k))) || rows[0];
   const outs = mx.outs.slice(), tot = o => rows.reduce((a, r) => a + (r.by.get(o)?.n || 0), 0), val = o => mx.cell.get(o + "|" + first.k)?.v ?? -Infinity;
@@ -1024,12 +1035,101 @@ function drawOutlets(data) {
   else if (S.osort === "name") outs.sort((a, b) => oname(S.outlets[a]).localeCompare(oname(S.outlets[b]), "fr"));
   else outs.sort((a, b) => val(b) - val(a));
   const cols = rows.filter(r => outs.some(o => mx.cell.has(o + "|" + r.k)));
+  const ox = {rows, cols, outs, mx, msg: null};
   const how = S.osort === "n" ? L("Rows: by number of articles.", "Lignes : par nombre d’articles.") : S.osort === "name" ? L("Rows: by name.", "Lignes : par nom.")
     : L(`Rows: by ${first.name}’s column.`, `Lignes : dans l’ordre de la colonne « ${first.name} ».`);
   drawHeatmap({box: "byout", sub: "out-sub", cols, outs, mx, lead: `${S.y0}–${S.y1}`, people: true, colName: r => trunc(r.name, 20), tail: how,
     empty: PC.mode === "gap"
       ? L(`No selected newspaper reaches ${S.minn} articles on these people in ${S.y0}–${S.y1} while the other papers do too.`, `Aucun journal sélectionné n’atteint ${S.minn} articles sur ces personnes en ${S.y0}–${S.y1} avec assez d’articles dans les autres journaux.`)
       : L(`No selected newspaper reaches ${S.minn} articles on these people in ${S.y0}–${S.y1}.`, `Aucun journal sélectionné n’atteint ${S.minn} articles sur ces personnes en ${S.y0}–${S.y1}.`)});
+  if (!cols.length || !outs.length) ox.msg = box.textContent;
+  return ox;
+}
+
+// ---------- Lollipops: the values of the « By newspaper » heatmap (same contrast, same cells), drawn as dots on stems from 0
+const modeWhat = () => PC.mode === "gap" ? L("Gap with the other papers", "Écart avec les autres journaux") : PC.mode === "net" ? L("Net of paper and person", "Net du journal et de la personne") : DIMS[S.dim].label;
+const modePoles = () => { const D = DIMS[S.dim]; return PC.mode === "raw" ? [D.neg, D.pos] : [L(`${D.neg}, relatively`, `${D.neg}, relativement`), L(`${D.pos}, relatively`, `${D.pos}, relativement`)]; };
+const personCol = k => css(SERIES[Math.max(S.sel.indexOf(k), 0) % MAXP]);
+// rows = [{label, strong, items: [{name, col, v, se, R, n, nOther}]}]; opts = {values, ref, refLab, aria}
+function drawLolliChart(box, rows, opts = {}) {
+  box.innerHTML = "";
+  const per = Math.max(1, ...rows.map(r => r.items.length)), subH = per > 1 ? 15 : 26, pad = per > 1 ? 10 : 0, rowH = per * subH + pad;
+  const avail = Math.max(box.clientWidth - 8, 320), narrow = avail < 560, m = {l: narrow ? 112 : 170, r: opts.values ? 64 : 18, t: 40, b: 28};
+  const W = avail, H = m.t + m.b + rowH * rows.length, z = Z(), all = rows.flatMap(r => r.items), ref = Number.isFinite(opts.ref) ? opts.ref : 0;
+  let lo = Math.min(0, ref, ...all.map(x => x.v - z * x.se)), hi = Math.max(0, ref, ...all.map(x => x.v + z * x.se));
+  const px = (hi - lo) * 0.06 || 0.01; lo -= px; hi += px;
+  const X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria || ""});
+  const grid = css("--grid"), zero = css("--zero"), band = css("--chip"), panel = css("--panel"), fg2 = css("--fg2");
+  const [pn, pp] = modePoles();
+  svg.append(el("text", {class: "pole", x: m.l, y: 16}, "← " + pn), el("text", {class: "pole", x: W - m.r, y: 16, "text-anchor": "end"}, pp + " →"));
+  rows.forEach((r, i) => { if (i % 2 === 0) svg.append(el("rect", {x: 0, y: m.t + i * rowH, width: W, height: rowH, fill: band, "fill-opacity": 0.5})); });
+  for (const t of niceTicks(lo, hi, narrow ? 4 : 6)) { const zz = Math.abs(t) < 1e-12;
+    svg.append(el("line", {x1: X(t), x2: X(t), y1: m.t - 6, y2: H - m.b, stroke: zz ? zero : grid, "stroke-width": zz ? 1.25 : 1}));
+    svg.append(el("text", {x: X(t), y: H - m.b + 17, "text-anchor": "middle"}, zz ? "0" : (t > 0 ? "+" : "−") + dec(+Math.abs(t).toFixed(3)))); }
+  if (Number.isFinite(opts.ref)) {
+    svg.append(el("line", {x1: X(ref), x2: X(ref), y1: m.t - 6, y2: H - m.b, stroke: fg2, "stroke-width": 1.25, "stroke-dasharray": "4 3"}));
+    svg.append(el("text", {x: X(ref), y: m.t - 10, "text-anchor": "middle", style: "font-size:11.5px"}, opts.refLab || ""));
+  }
+  rows.forEach((r, i) => {
+    const y0 = m.t + i * rowH;
+    svg.append(el("text", {class: r.strong ? "lab" : "olab", x: m.l - 10, y: y0 + rowH / 2 + 5, "text-anchor": "end"}, trunc(r.label, narrow ? 13 : 22)));
+    if (r.strong && i < rows.length - 1) svg.append(el("line", {x1: 0, x2: W, y1: y0 + rowH, y2: y0 + rowH, stroke: zero, "stroke-width": 1}));
+    r.items.forEach((x, j) => {
+      const y = y0 + pad / 2 + (j + 0.5) * subH, sig = x.se > 0 && Math.abs(x.v) > 1.96 * x.se, rad = per > 1 ? 4.5 : 6;
+      if (z && x.se > 0) svg.append(el("line", {x1: X(x.v - z * x.se), x2: X(x.v + z * x.se), y1: y, y2: y, stroke: x.col, "stroke-width": per > 1 ? 5 : 7, "stroke-linecap": "round", "stroke-opacity": 0.25}));
+      svg.append(el("line", {x1: X(0), x2: X(x.v), y1: y, y2: y, stroke: x.col, "stroke-width": 1.75}));
+      svg.append(el("circle", {cx: X(x.v), cy: y, r: rad, fill: sig ? x.col : panel, stroke: x.col, "stroke-width": 2}));
+      if (opts.values) svg.append(el("text", {x: W - m.r + 8, y: y + 4.5, class: sig ? "cv sig" : "cv"}, fmt2(x.v)));
+    });
+  });
+  const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true;
+  rows.forEach((r, i) => { const hit = el("rect", {x: 0, y: m.t + i * rowH, width: W, height: rowH, fill: "transparent"});
+    const show = ev => { const bb = box.getBoundingClientRect();
+      tipAt(box, tip, ev.clientX - bb.left + box.scrollLeft, ev.clientY - bb.top, `<b>${esc(r.label)}</b>` + r.items.map(x => { const zz = x.se > 0 ? x.v / x.se : 0;
+        return `<div class="r"><i style="background:${x.col}"></i><span>${esc(x.name)}${r.strong || PC.mode === "raw" ? "" : " · " + esc(modeWhat())}</span><span class="v">${fmt(x.v)} ± ${dec((1.96 * x.se).toFixed(3))}</span></div>` +
+          `<div class="r"><i></i><span class="n">z ${dec(zz.toFixed(1))}${Math.abs(zz) >= 1.96 ? "" : L(" · not significant", " · non significatif")}` +
+          (PC.mode !== "raw" && !r.strong && Number.isFinite(x.R) ? ` · ${esc(DIMS[S.dim].label)} ${fmt(x.R)}` : "") +
+          ` · ${nf.format(x.n)} articles${x.nOther != null ? L(` (${nf.format(x.nOther)} in the other papers)`, ` (${nf.format(x.nOther)} dans les autres journaux)`) : ""}</span></div>`; }).join("")); };
+    hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", () => tip.hidden = true);
+    svg.append(hit); });
+  box.append(svg, tip);
+}
+const lolliEmpty = (ids, msg) => { for (const [c, s] of ids) { $(c).innerHTML = `<div class="empty">${esc(msg)}</div>`; $(s).textContent = ""; } };
+const lolliHow = () => PC.mode === "gap" ? L("Each dot: the score in that newspaper minus the score in all the other selected newspapers together.", "Chaque point : le score dans ce journal moins le score dans tous les autres journaux sélectionnés réunis.")
+  : PC.mode === "net" ? L("Each dot: what is left once the newspaper’s overall tone and the person’s overall score are taken out (additive fit).", "Chaque point : ce qui reste une fois retirés le ton d’ensemble du journal et le score d’ensemble de la personne (ajustement additif).")
+  : L(`Each dot: the ${DIMS[S.dim].label.toLowerCase()} in that newspaper.`, `Chaque point : la ${DIMS[S.dim].label.toLowerCase()} dans ce journal.`);
+const lolliKey = () => (S.ci ? L("Bars: 95% intervals. ", "Barres : intervalles à 95 %. ") : "") + L(`Filled dot: the 95% interval excludes 0; hollow: it does not. Newspapers with fewer than ${S.minn} articles are left out. The contrast follows the « Show » switch of « By newspaper ».`,
+  `Point plein : l’intervalle à 95 % exclut 0 ; creux : il ne l’exclut pas. Les journaux de moins de ${S.minn} articles sont omis. Le contraste suit le choix « Afficher » de « Par journal ».`);
+
+// one person at a time, newspapers in rows
+function drawLolli(ox) {
+  const who = $("lol-who");
+  if (!ox || ox.msg) { who.hidden = true; lolliEmpty([["lolli", "lol-sub"]], ox?.msg || ""); return; }
+  const cols = ox.cols; if (S.lol >= cols.length) S.lol = 0;
+  who.innerHTML = cols.length > 1 ? cols.map((r, i) => `<button type="button" data-i="${i}" aria-pressed="${i === S.lol}">${esc(trunc(r.name, 22))}</button>`).join("") : ""; who.hidden = cols.length < 2;
+  const r = cols[S.lol], col = personCol(r.k);
+  let outs = ox.outs.filter(o => ox.mx.cell.has(o + "|" + r.k));
+  if (S.osort === "score") outs.sort((a, b) => ox.mx.cell.get(b + "|" + r.k).v - ox.mx.cell.get(a + "|" + r.k).v);
+  const rows = outs.map(o => { const c = ox.mx.cell.get(o + "|" + r.k); return {label: oname(S.outlets[o]), items: [{name: r.name, col, v: c.v, se: c.se, R: c.R, n: c.n, nOther: c.nOther}]}; });
+  const all = PC.mode === "raw" ? r.pooled : null;
+  drawLolliChart($("lolli"), rows, {values: true, ref: all ? all.R : NaN, refLab: L("all papers", "tous journaux"), aria: L(`${r.name} by newspaper`, `${r.name} par journal`)});
+  $("lol-sub").innerHTML = `<span style="display:block">${esc(`${S.y0}–${S.y1} · ${r.name}. ${lolliHow()}`)}${all ? esc(L(` Dashed line: the score in all the selected newspapers together (${fmt(all.R)}).`, ` Pointillés : le score dans tous les journaux sélectionnés réunis (${fmt(all.R)}).`)) : ""} ${esc(lolliKey())}</span>`;
+}
+$("lol-who").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; S.lol = +b.dataset.i; render(); });
+
+// every selected person, one dot each per newspaper; with « Score », a first row pools all the selected newspapers
+function drawCmp(ox) {
+  if (!ox || ox.msg) { lolliEmpty([["cmp", "cmp-sub"]], ox?.msg || ""); return; }
+  const cols = ox.cols, rows = [];
+  if (PC.mode === "raw") rows.push({label: L("All selected papers", "Tous les journaux choisis"), strong: true,
+    items: cols.filter(r => r.pooled).map(r => ({name: r.name, col: personCol(r.k), v: r.pooled.R, se: r.pooled.se, R: r.pooled.R, n: r.pooled.n, nOther: null}))});
+  for (const o of ox.outs) { const items = cols.map(r => { const c = ox.mx.cell.get(o + "|" + r.k); return c && {name: r.name, col: personCol(r.k), v: c.v, se: c.se, R: c.R, n: c.n, nOther: c.nOther}; }).filter(Boolean);
+    if (items.length) rows.push({label: oname(S.outlets[o]), items}); }
+  drawLolliChart($("cmp"), rows, {aria: L("Selected people by newspaper", "Personnes sélectionnées par journal")});
+  const legend = cols.map(r => `<span style="white-space:nowrap;margin-right:14px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${personCol(r.k)};margin-right:5px"></i>${esc(r.name)}</span>`).join("");
+  const order = S.osort === "n" ? L("Rows: by number of articles.", "Lignes : par nombre d’articles.") : S.osort === "name" ? L("Rows: by name.", "Lignes : par nom.") : L(`Rows: by ${ox.cols[0].name}’s score.`, `Lignes : selon le score de ${ox.cols[0].name}.`);
+  $("cmp-sub").innerHTML = `<span style="display:block;margin-bottom:4px">${legend}</span><span style="display:block">${esc(`${S.y0}–${S.y1} · ${lolliHow()} ${order} ${lolliKey()}`)}</span>`;
 }
 
 // one person: newspapers in rows, years in columns, colour = score
@@ -1259,18 +1359,23 @@ function loadBase() {
 }
 const baseSums = () => BASE.sums;
 // cells: score store (W + dimension arrays), idx: cell indices, oy(i): "outlet|year" of cell i, loo: drop the cell itself
+// The person's own share of the cell is their sum S = Σ w·score, read from S_<score>. (It used to be W × the cell's mean,
+// and that mean is NaN for a cell resting on fewer than 2 effective articles, which merge refuses: one such cell anywhere
+// in the period made the whole expected value NaN, hence the « −NaN » cells of relative scores.)
 function expected(cells, idx, dm, oy, loo) {
-  const sums = baseSums(); let W = 0, E = 0;
+  const sums = baseSums(), own = cells["S_" + dm]; let W = 0, E = 0;
   for (const i of idx) { const c = sums.get(oy(i)); if (!c) continue;
+    const s = own ? own[i] : cells.W[i] * cells[dm][i];
+    if (!Number.isFinite(s) || !Number.isFinite(c[dm])) continue;   // no score in this cell: merge skips it too
     const w = loo ? c.W - cells.W[i] : c.W; if (w <= 1e-9) continue;
-    E += cells.W[i] * (loo ? c[dm] - cells.W[i] * cells[dm][i] : c[dm]) / w; W += cells.W[i]; }
+    E += cells.W[i] * (loo ? c[dm] - s : c[dm]) / w; W += cells.W[i]; }
   return W ? E / W : null;
 }
 // merge for one person's yearly cells, made relative when the toggle is on
 function mergeP(k, d, idx, dm) {
   const r = merge(d.y, idx, dm); if (!r || !S.adj) return r;
   const E = expected(d.y, idx, dm, i => d.y.o[i] + "|" + d.y.s[i] + "|" + d.y.year[i], true);   // everyone is in the baseline
-  return E == null ? null : {...r, R: r.R - E, raw: r.R};
+  return E == null || !Number.isFinite(E) ? null : {...r, R: r.R - E, raw: r.R};
 }
 const ADJ_NOTE = () => L("Relative scores: each value minus how the same newspapers, in the same years, treated the other people scored. 0 means treated like everyone else.",
   "Scores relatifs : chaque valeur moins le traitement que les mêmes journaux, les mêmes années, réservent aux autres personnes notées. 0 signifie traité comme les autres.");
@@ -1530,7 +1635,7 @@ function pcPeriodLabel(p) {
   const f = new Intl.DateTimeFormat(LOC(), {month: "long", year: "numeric"}), d = s => new Date(+s.slice(0, 4), +s.slice(5) - 1, 15);
   return `${f.format(d(p.from))} – ${f.format(d(p.to))}`;
 }
-const fmt2 = x => Math.abs(x) < 0.005 ? "0" : (x > 0 ? "+" : "−") + dec(Math.abs(x).toFixed(2));
+const fmt2 = x => !Number.isFinite(x) ? "–" : Math.abs(x) < 0.005 ? "0" : (x > 0 ? "+" : "−") + dec(Math.abs(x).toFixed(2));
 // every candidate, every newspaper, monthly cells from `from` on; one request per candidate, kept for the session
 function loadPres(from) {
   if (!PC.cache.has(from)) {
@@ -1731,6 +1836,7 @@ function heatMatrix(rows, mode) {
       const other = r.rest(o); if (!other || other.n < S.minn) continue;
       v = x.R - other.R; se = Math.hypot(x.se, other.se); nOther = other.n;
     } else if (fit) v = x.R - fit.mu - fit.a.get(r.k) - fit.b.get(o);
+    if (!Number.isFinite(v) || !Number.isFinite(se)) continue;   // never draw a NaN
     cell.set(o + "|" + r.k, {v, se, R: x.R, n: x.n, nOther});
   }
   return {outs: outs.filter(o => rows.some(r => cell.has(o + "|" + r.k))), cell};
@@ -1888,7 +1994,7 @@ async function render() {
   if (S.tab === "pres") { drawPres(my); return; }
   if (S.sel.some(k => !S.done.has(k))) $(S.tab === "corpora" ? "out-sub" : "time-sub").textContent = L("Loading from the API…", "Chargement depuis l’API…");
   let data;
-  const ids = S.tab === "corpora" ? ["byout", "heat", "summary"] : ["timechart", "men"];
+  const ids = S.tab === "corpora" ? ["byout", "lolli", "cmp", "heat", "summary"] : ["timechart", "men"];
   try { data = await whileBusy(ids, null, async () => {
       const out = (await Promise.all(S.sel.map(async k => ({k, d: await loadName(k)})))).filter(x => x.d);
       if (S.tab === "corpora" && S.adj) await loadBase().catch(() => {});   // its own error is reported below
@@ -1899,16 +2005,17 @@ async function render() {
   const skipped = data.filter(x => unportrayed(x.d)); data = data.filter(x => !unportrayed(x.d));
   const per = `${S.y0}–${S.y1}`, papers = S.oset ? L(", in the selected newspapers", ", dans les journaux sélectionnés") : L(", all newspapers", ", tous les journaux");
   if (S.tab === "corpora") {
-    if (!data.length) { for (const id of ["byout", "heat", "summary"]) $(id).innerHTML = `<div class="empty">${L("Add a person above to compare newspapers.", "Ajoutez une personne ci-dessus pour comparer les journaux.")}</div>`;
-      for (const id of ["out-sub", "heat-sub", "sum-sub"]) $(id).textContent = ""; $("heat-who").hidden = true;
+    if (!data.length) { $("lol-who").hidden = true; for (const id of ["byout", "lolli", "cmp", "heat", "summary"]) $(id).innerHTML = `<div class="empty">${L("Add a person above to compare newspapers.", "Ajoutez une personne ci-dessus pour comparer les journaux.")}</div>`;
+      for (const id of ["out-sub", "lol-sub", "cmp-sub", "heat-sub", "sum-sub"]) $(id).textContent = ""; $("heat-who").hidden = true;
       if (skipped.length) $("out-sub").textContent = skipNote(skipped); return; }
     $("sum-sub").textContent = per + papers;
     let baseErr = null;
     if (S.adj) { try { await loadBase(); } catch (e) { baseErr = e.message; S.adj = false; setSeg("adj", "raw"); } if (my !== token) return; }
-    drawOutlets(data); drawHeat(data); drawSummary(data);
+    const ox = drawOutlets(data); drawLolli(ox); drawCmp(ox); drawHeat(data); drawSummary(data);
     if (skipped.length) $("out-sub").insertAdjacentHTML("beforeend", `<span style="display:block;margin-top:6px">${esc(skipNote(skipped))}</span>`);
     if (baseErr) $("out-sub").textContent += " " + L(`Relative scores are unavailable (${baseErr}): raw scores shown.`, `Scores relatifs indisponibles (${baseErr}) : scores bruts affichés.`);
     if (S.adj) { if ($("out-sub").innerHTML) $("out-sub").insertAdjacentHTML("beforeend", `<span style="display:block;margin-top:6px">${ADJ_NOTE()}</span>`);
+      for (const id of ["lol-sub", "cmp-sub"]) if ($(id).innerHTML) $(id).insertAdjacentHTML("beforeend", `<span style="display:block;margin-top:6px">${ADJ_NOTE()}</span>`);
       if ($("heat-sub").innerHTML) $("heat-sub").insertAdjacentHTML("beforeend", `<span style="display:block;margin-top:6px">${ADJ_NOTE()}</span>`);
       $("sum-sub").textContent += ". " + ADJ_NOTE(); }
     return;
@@ -2132,6 +2239,7 @@ $("theme").addEventListener("click", e => { const b = e.target.closest("button")
 const statusText = () => S.noIndex ? L(`No name index (${S.noIndex}): the search looks names up directly in the API.`, `Pas d’index des noms (${S.noIndex}) : la recherche interroge directement l’API.`)
   : L(`${nf.format(S.nNames)} names indexed.`, `${nf.format(S.nNames)} noms indexés.`);
 const FR = {
+  "Each person across newspapers": "Chaque personne, d’un journal à l’autre", "People compared across newspapers": "Les personnes comparées, journal par journal",
   "Le Monde 1944–2026 · politics sections of 32 French news sites 2008–2026": "Le Monde 1944–2026 · rubriques politiques de 32 sites d’information français 2008–2026",
   "Ngramsci: measuring how political figures are portrayed and framed in 40 media outlets, since 1945": "Ngramsci : mesure de la représentation et du cadrage des personnalités politiques dans 40 médias, depuis 1945",
   "How the press portrays a person, passage by passage: judged well or badly, framed as radical or moderate, rising or falling in the race.":
@@ -2163,7 +2271,7 @@ const FR = {
   "Map of the newspapers (PCA)": "Carte des journaux (ACP)", "Each paper’s overall tone": "Ton d’ensemble de chaque journal", "Kept": "Gardé", "Removed": "Retiré"};
 const STATIC = [];
 function collectStatic() {
-  const skip = new Set(["SCRIPT", "STYLE", "svg"]), dyn = el => el.closest("[data-l], #schips, #scount, #pc-chips, #pc-range, #qmsg, #rank, #byout, #heat, #timechart, #men, #summary, #chips, #ochips, #suggest, #ttable, #demo, #lang, .chart");
+  const skip = new Set(["SCRIPT", "STYLE", "svg"]), dyn = el => el.closest("[data-l], #schips, #scount, #pc-chips, #pc-range, #qmsg, #rank, #byout, #lolli, #cmp, #lol-who, #heat, #timechart, #men, #summary, #chips, #ochips, #suggest, #ttable, #demo, #lang, .chart");
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) { const t = n.nodeValue.trim(); if (t && FR[t] && !skip.has(n.parentNode.nodeName) && !dyn(n.parentNode)) STATIC.push([n, n.nodeValue, t]); }
   document.querySelectorAll("[aria-label]").forEach(e => { const t = e.getAttribute("aria-label"); if (FR[t] && !dyn(e)) STATIC.push([e, t, t, "aria"]); });
