@@ -4,11 +4,18 @@ layout: default
 
 <img class="profile-picture" src="picture.jpg" width="400">
 
-Hi! I am a postdoc at the London School of Economics, working on the [rep2si](https://rep2si.github.io/) project.
+Hi! I am a postdoc at the London School of Economics, working on the [rep2si](https://rep2si.github.io/) project with Eleanor Power, and an associate researcher at the Institut des Sciences Sociales du Politique (ENS Paris-Saclay). I did my PhD at Leiden University (defended in April 2026).
 
 ## Research Interest
-I'm lost somewhere between social sciences, psychology and economics. I'm also interested in history, where I made my bachelor. On my free time I develop the French lexicometrics platform [Gallicagram](https://shiny.ens-paris-saclay.fr/app/gallicagram), of which you can find an outline [here](https://odhn.ens.psl.eu/newsroom/gallicagram-un-outil-de-lexicometrie-pour-la-recherche).
-## Publications (updated in early 2025)
+I'm lost somewhere between social sciences, psychology and economics. I'm also interested in history, where I made my bachelor. I also develop the French lexicometrics platform [Gallicagram](https://shiny.ens-paris-saclay.fr/app/gallicagram), of which you can find an outline [here](https://odhn.ens.psl.eu/newsroom/gallicagram-un-outil-de-lexicometrie-pour-la-recherche). It has been used more than 100,000 times and is mentioned in over 150 publications.
+
+## Publications (updated in December 2026)
+- **de Courson B.**, Frankenhuis W., Nettle D.  
+  [*Explaining the paradoxical effects of poverty on decision making: The Desperation Threshold Model*](https://www.cambridge.org/core/product/32D981E9D66FA63FE9BE36C5A0659822), *Behavioral and Brain Sciences* (target article), 2026
+
+- **de Courson B.** & Azoulay B.  
+  *Gallicagram : un outil de lexicométrie pour la recherche*, *Bulletin of Sociological Methodology*, conditionally accepted
+
 - **de Courson B.**, Frankenhuis W., Nettle D.  
   [*Poverty is associated with both risk avoidance and risk taking: empirical evidence for the desperation threshold model from the UK and France*](https://royalsocietypublishing.org/doi/10.1098/rspb.2024.2071), *Proceedings of the Royal Society B*, 2025
 
@@ -39,3 +46,15 @@ I'm lost somewhere between social sciences, psychology and economics. I'm also i
 - **de Courson B.**, Fitouchi L., Bouchaud J.-P. & Benzaquen M.  
   [*Cultural diversity and wisdom of crowds are mutually beneficial and evolutionarily stable*](https://www.nature.com/articles/s41598-021-95914-7), *Scientific Reports*, 2021
 
+## Preprints and under review
+- **de Courson B.** & Power E.  
+  *The Reputational Poverty Trap: A Rational Choice Model* (under review at *Sociological Science*)
+
+- **de Courson B.**, Frankenhuis W., Nettle D.  
+  *Why does poverty increase time discounting? A mathematical model* (in revision at *Proceedings of the Royal Society B*)
+
+- **de Courson B.**, Richard A. & Bastin G.  
+  *Gender Gaps and Stereotypes in the Long Run. A computational approach to how Le Monde got (slightly) demasculinized (1944-2024)*
+
+- **de Courson B.**  
+  *LRFAF : une exploration numérique du rap français depuis les années 1990*
