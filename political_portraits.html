@@ -514,7 +514,7 @@ details.cb .cbtext { white-space: normal; }
     <p>A person is named by the full name in their coreference chain. A chain that only says « Mélenchon » or « M. Mélenchon » takes the article’s own
       « Jean-Luc Mélenchon » when there is exactly one; otherwise the person that family name stands for that year, when one person holds at least 90% of the
       articles naming someone « … Mélenchon ». Le Pen, place names, and family names that are also first names (Philippe, Bertrand) are never resolved that way.
-      A name groups every spelling that differs only by case, accents or hyphens, and homonyms are merged. The search suggests names found in at least 30 articles; any other name can be looked up directly. Scores are read live from the Ngramsci API, month by month and newspaper by newspaper.</p>
+      A name groups every spelling that differs only by case, accents or hyphens, and homonyms are merged. The search suggests names from the Agora API as you type. Scores are read live from the Agora API, month by month and newspaper by newspaper; the Top / Flop ranking still comes from the earlier Ngramsci API.</p>
     <p>The mix of newspapers changes over the years (only Le Monde before 2008). The page opens on 2008–2026 and ten national titles; keep the same set when comparing years, and use « Full period » to go back to 1944.</p>
     </div>
     <div class="nl" data-l="fr" lang="fr">
@@ -529,7 +529,7 @@ details.cb .cbtext { white-space: normal; }
     <p>Une personne est désignée par le nom complet de sa chaîne de coréférence. Une chaîne qui ne dit que « Mélenchon » ou « M. Mélenchon » reprend le
       « Jean-Luc Mélenchon » de l’article quand il y en a exactement un ; sinon, la personne que ce nom de famille désigne cette année-là, si une seule personne réunit au moins 90 % des
       articles nommant quelqu’un « … Mélenchon ». Le Pen, les noms de lieux et les noms de famille qui sont aussi des prénoms (Philippe, Bertrand) ne sont jamais résolus ainsi.
-      Un nom regroupe toutes les graphies qui ne diffèrent que par la casse, les accents ou les traits d’union, et les homonymes sont fusionnés. La recherche propose les noms présents dans au moins 30 articles ; tout autre nom peut être cherché directement. Les scores sont lus en direct dans l’API Ngramsci, mois par mois et journal par journal.</p>
+      Un nom regroupe toutes les graphies qui ne diffèrent que par la casse, les accents ou les traits d’union, et les homonymes sont fusionnés. La recherche propose les noms de l’API Agora au fil de la frappe. Les scores sont lus en direct dans l’API Agora, mois par mois et journal par journal ; le classement Top / Flop vient encore de l’ancienne API Ngramsci.</p>
     <p>Le mélange de journaux change au fil des ans (Le Monde seul avant 2008). La page s’ouvre sur 2008–2026 et dix titres nationaux ; gardez le même ensemble pour comparer des années, et utilisez « Toute la période » pour remonter à 1944.</p>
     </div>
     <p class="status" id="status">Loading the name index…</p>
@@ -579,12 +579,19 @@ details.cb .cbtext { white-space: normal; }
 
 <script>
 (() => {
-const OUTLET_NAMES = {"lemonde":"Le Monde","20minutes":"20 Minutes","atlantico":"Atlantico","bfmtv":"BFMTV","blast":"Blast","challenges":"Challenges","cnews":"CNews",
+// Newspaper codes as Agora sends them (« le_monde », no longer « lemonde »). Codes are matched with and without underscores,
+// so a code the API spells differently replaces the one written here (see outletIdx) and keeps its display name.
+const OUTLET_NAMES = {"le_monde":"Le Monde","l_humanite":"L’Humanité","20minutes":"20 Minutes","atlantico":"Atlantico","bfmtv":"BFMTV","blast":"Blast","challenges":"Challenges","cnews":"CNews",
   "francesoir":"FranceSoir","l_opinion":"L’Opinion","la_croix":"La Croix","la_depeche":"La Dépêche","laprovence":"La Provence","latribune":"La Tribune",
   "le_capital":"Capital","le_courrier_de_l_ouest":"Le Courrier de l’Ouest","le_figaro":"Le Figaro","le_journal_du_dimanche":"Le JDD",
   "le_maine_libre":"Le Maine Libre","le_nouvel_observateur":"L'Obs","le_telegramme":"Le Télégramme","leparisien":"Le Parisien","les_echos":"Les Échos",
   "liberation":"Libération","marianne":"Marianne","mediapart":"Mediapart","midilibre":"Midi Libre","nice_matin":"Nice-Matin","ouest_france":"Ouest-France",
   "paris_match":"Paris Match","paris_normandie":"Paris-Normandie","presse_ocean":"Presse Océan","sud_ouest":"Sud Ouest","valeurs_actuelles":"Valeurs actuelles"};
+// codes of the earlier API, still used by its /rankings_portraits route (the Top / Flop ranking)
+const LEGACY_OUTLETS = ["lemonde", ...Object.keys(OUTLET_NAMES).filter(c => c !== "le_monde" && c !== "l_humanite")];
+const sq = c => String(c).toLowerCase().replace(/[^a-z0-9]/g, "");
+const ONAME = new Map(Object.entries(OUTLET_NAMES).map(([c, n]) => [sq(c), n]));
+const legacyCode = c => LEGACY_OUTLETS.find(o => sq(o) === sq(c)) || null;
 const DIMS_ALL = {
   en: {valence: {label: "Valence", neg: "judged negatively", pos: "judged positively"},
     extremisme: {label: "Extremism", neg: "framed as moderate", pos: "framed as extreme"},
@@ -599,8 +606,8 @@ const LOC = () => LANG === "fr" ? "fr-FR" : "en-GB";
 const dec = x => LANG === "fr" ? String(x).replace(".", ",") : String(x);
 const plural = (n, en1, enN, fr1, frN) => n === 1 ? L(en1, fr1) : L(enN, frN);
 const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"], MAXP = SERIES.length;
-const DEFAULT = ["emmanuel macron", "marine le pen", "jean luc melenchon"];
-const MAIN = ["lemonde", "le_figaro", "liberation", "mediapart", "leparisien", "les_echos", "valeurs_actuelles", "cnews", "le_nouvel_observateur"];
+const DEFAULT = ["emmanuel macron", "marine le pen", "jean luc melenchon"], DEFAULT_NAMES = ["Emmanuel Macron", "Marine Le Pen", "Jean-Luc Mélenchon"];
+const MAIN = ["le_monde", "le_figaro", "liberation", "mediapart", "leparisien", "les_echos", "valeurs_actuelles", "cnews", "le_nouvel_observateur"];
 const TABS = ["top", "corpora", "time", "pres", "method"];
 const LS_OUT = "pp-newspapers-v3", LS_SEC = "pp-sections";   // v3: Le Monde is one newspaper again, sections are a filter
 // Section labels (others are shown as they come); politics first, then alphabetical
@@ -611,10 +618,9 @@ const secOrder = (a, b) => (b === "politique") - (a === "politique") || a.locale
 // Static fallback, relative to this page: site/index.json, used for the search only if the API’s /names route fails.
 const DATA = "site/";
 const getJSON = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); });
-// Scores come from the /portraits route of the Ngramsci API: one CSV row per month × newspaper × section, as stored in the `cells` table.
-// Add ?api=<url> to this page’s address to point it at another server (a local Flask, say).
-const API = (() => { try { const u = new URLSearchParams(location.search).get("api"); if (u) return u; } catch (e) {} return "https://shiny.ens-paris-saclay.fr/guni/portraits"; })();
-const API_ROOT = API.replace(/\/portraits\/?$/, "");   // the other routes sit next to /portraits
+// Scores come from the /personnes routes of the Agora API (module AG below). Add ?agora=<url> to this page’s address to point it
+// at another server. Only the Top / Flop ranking still uses the earlier API (/rankings_portraits has no Agora equivalent): ?api=<url>.
+const API_ROOT = (() => { try { const u = new URLSearchParams(location.search).get("api"); if (u) return u.replace(/\/portraits\/?$/, "").replace(/\/$/, ""); } catch (e) {} return "https://shiny.ens-paris-saclay.fr/guni"; })();
 const DK = ["valence", "extremisme", "dynamique"], SUMS = ["S_", "SS_", "WS_"];
 // RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines
 function parseCSV(t) {
@@ -630,9 +636,58 @@ function parseCSV(t) {
   if (f !== "" || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.length > 1 || r[0] !== "");
 }
+// ---------- Agora API: the only code that talks to /personnes ----------
+// Every answer is CSV with a header row; 400 comes with a text message, 503 when the database is down.
+// One in-memory cache per URL for the session (a failed request is forgotten, so it is tried again next time).
+const AG = (() => {
+  const BASE = (() => { try { const u = new URLSearchParams(location.search).get("agora"); if (u) return u.replace(/\/$/, ""); } catch (e) {} return "https://shiny.ens-paris-saclay.fr/guni/agora"; })();
+  const cache = new Map();
+  const url = (path, params = {}) => { const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v != null && v !== "") p.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    const q = p.toString(); return BASE + path + (q ? "?" + q : ""); };
+  async function getCSV(u) {
+    let r; try { r = await fetch(u); } catch (e) { throw new Error(L("network error", "erreur réseau")); }
+    if (!r.ok) { const t = (await r.text().catch(() => "")).trim().slice(0, 300);
+      const e = new Error(r.status === 503 ? L("the Agora database is unavailable (503)", "la base Agora est indisponible (503)") : `HTTP ${r.status}${t ? " : " + t : ""}`);
+      e.status = r.status; throw e; }
+    const rows = parseCSV((await r.text()).replace(/^\ufeff/, ""));
+    return {head: rows.length ? rows[0].map(x => x.trim()) : [], rows: rows.slice(1)};
+  }
+  function get(path, params) { const u = url(path, params); if (!cache.has(u)) { const p = getCSV(u); p.catch(() => cache.delete(u)); cache.set(u, p); } return cache.get(u); }
+  const day = v => v == null || v === "" ? null : String(v).replace(/-/g, "");   // AAAA, AAAAMM or AAAAMMJJ, bounds included
+  return {
+    base: BASE,
+    // autocompletion: key, nom, n (mentions), most mentioned first
+    noms: (q, {limite = 10, approfondie = false} = {}) => get("/personnes/noms", {q, limite, approfondie: approfondie ? 1 : null}),
+    // sums per (periode, newspaper, section) and person; a cell may come back several times: add them up
+    personnes: (noms, {resolution = "mois", from, to, newspaper, section} = {}) =>
+      get("/personnes", {nom: [].concat(noms).join(","), resolution, from: day(from), to: day(to), newspaper, section}),
+    // everyone cited in at least 100 articles, per period × newspaper × section (slow, ~13 s: asked once, then cached)
+    reference: (resolution = "annee") => get("/personnes/reference", {resolution}),
+    // words qualifying the person (mod), what they do (agent), what they undergo (patient); unused by the current views
+    mots: (nom, {role, limite = 50} = {}) => get("/personnes/mots", {nom, role, limite})
+  };
+})();
+// The routes take a display name (« Marine Le Pen »); the page keeps people under a normalised key (« marine le pen »).
+const NOMS = new Map(), NOM_P = new Map();
+const rememberNom = (k, nom) => { if (k && nom) NOMS.set(k, nom); };
+function nomOf(k, hint) {
+  if (NOMS.has(k)) return Promise.resolve(NOMS.get(k));
+  if (!NOM_P.has(k)) {
+    const want = key(k), match = ({head, rows}) => { const h = head.map(x => x.toLowerCase()), ki = h.indexOf("key"), ni = h.indexOf("nom");
+      const r = rows.find(r => key(r[ki] || "") === want) || rows.find(r => key(r[ni] || "") === want); return r ? r[ni] || r[ki] : null; };
+    const p = (async () => {
+      let nom = match(await AG.noms(k, {limite: 20}));
+      if (!nom && hint && key(hint) !== k) nom = match(await AG.noms(hint, {limite: 20}));
+      nom = nom || hint || (S.byKey.has(k) ? ent(k)[1] : titleOf(k));   // not suggested: let /personnes try the name as it is
+      NOMS.set(k, nom); return nom; })();
+    p.catch(() => NOM_P.delete(k)); NOM_P.set(k, p);
+  }
+  return NOM_P.get(k);
+}
 // Column positions (case-insensitive). `cells` stores sums, so cells pool by adding them up:
 // W = Σw, WW = Σ_d W_d² (one W_d per article), and per score S = Σw·score, SS = Σ_d S_d², WS = Σ_d W_d·S_d.
-const ALIAS = {nom: ["nom", "name"], month: ["month", "mois", "yyyymm", "ym", "yearmonth", "date"], year: ["year", "annee", "année"],
+const ALIAS = {nom: ["nom", "name"], key: ["key"], month: ["periode", "période", "month", "mois", "yyyymm", "ym", "yearmonth", "date"], year: ["year", "annee", "année"],
   newspaper: ["newspaper", "outlet", "journal", "source", "media"], section: ["section", "rubrique"],
   n_docs: ["n_articles", "n_docs", "n_doc", "articles"], n_ment: ["n_mentions", "mentions"], agent: ["agent"], patient: ["patient"], obl: ["obl"], W: ["w", "weight", "sum_w", "w_sum"], WW: ["ww", "w2", "sum_w2", "sum_ww", "ww_sum"]};
 const DIMA = {valence: ["valence"], extremisme: ["extremisme", "extremism"], dynamique: ["dynamique", "momentum"]};
@@ -652,8 +707,13 @@ function ymOf(r, c) {
   return null;
 }
 // a newspaper (or a newspaper × section) the page had not heard of extends the filters
+function findOutlet(code) { let i = S.outlets.indexOf(code); if (i < 0) { const s = sq(code); i = S.outlets.findIndex(o => sq(o) === s); } return i; }
 function outletIdx(code, sec) {
-  let i = S.outlets.indexOf(code); if (i < 0) { i = S.outlets.push(code) - 1; S.newOutlets = true; }
+  let i = S.outlets.indexOf(code);
+  if (i < 0) { i = findOutlet(code);
+    if (i >= 0) { const old = S.outlets[i]; S.outlets[i] = code;   // the API’s spelling replaces the one written in this page
+      if (S.npSecs.has(old)) { S.npSecs.set(code, S.npSecs.get(old)); S.npSecs.delete(old); } }
+    else { i = S.outlets.push(code) - 1; S.newOutlets = true; } }
   if (sec) { const ss = S.npSecs.get(code); if (ss && !ss.has(sec)) { ss.add(sec); S.newOutlets = true; }
     if (!S.secAll.includes(sec)) { S.secAll.push(sec); S.secAll.sort(secOrder); S.newOutlets = true; } }
   return i;
@@ -693,22 +753,27 @@ function aggregate(R, label) {
   return out;
 }
 const person = R => ({y: aggregate(R, "year"), m: aggregate(R, "month")});
-async function fetchCSV(params) {
-  const u = API + "?" + new URLSearchParams(params).toString();
-  const r = await fetch(u);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const rows = parseCSV(await r.text());
-  return rows.length ? {c: columns(rows[0]), rows: rows.slice(1)} : {c: null, rows: []};
+// {head, rows} from AG → {c, rows}; a yearly answer (« 2017 ») is filed under January, and the person then has no monthly cells
+function withCols({head, rows}, yearly) {
+  if (!rows.length) return {c: null, rows: []};
+  const c = columns(head);
+  if (yearly) rows = rows.map(r => { const x = r.slice(); x[c.month] = String(x[c.month]).trim().slice(0, 4) + "-01"; return x; });
+  return {c, rows};
 }
-// one person, every newspaper and every month, kept for the session (an unknown name resolves to undefined)
+// one person, every newspaper and every month, kept for the session (an unknown name resolves to undefined).
+// Past 100,000 rows the API answers 400: the person is then loaded by year, and drawn by year at every time step.
 function loadName(k) {
   if (!S.cache.has(k)) {
-    const p = fetchCSV({nom: k}).then(({c, rows}) => {
+    const p = nomOf(k, S.byKey.has(k) ? ent(k)[1] : null).then(async nom => {
+      let yearly = false, t;
+      try { t = await AG.personnes(nom, {resolution: "mois"}); }
+      catch (e) { if (e.status !== 400) throw e; yearly = true; t = await AG.personnes(nom, {resolution: "annee"}); }
+      const {c, rows} = withCols(t, yearly);
       if (!c || !rows.length) return undefined;
       const R = toCells(rows, c); if (!R.o.length) return undefined;
       register(k, c.nom >= 0 ? rows[0][c.nom] : null, R.n_docs.reduce((a, b) => a + b, 0));
       refreshOutlets(); S.done.add(k);
-      const d = person(R); d.mm = [...R.mm.values()]; d.hasRoles = R.roles;
+      const d = person(R); if (yearly) d.m = null; d.mm = [...R.mm.values()]; d.hasRoles = R.roles;
       return d;
     });
     p.catch(() => S.cache.delete(k));
@@ -1275,7 +1340,9 @@ function offOf(v) {
 const RKS = () => RK.byN ? "n" : S.dim;
 // /rankings_portraits?from&to&min&section[&newspaper]: one row per person, sums pooled over the period and newspapers,
 // plus E_<score> / EW, the leave-one-out newspaper baseline used by relative scores. Kept per query.
-function rankQ() { const p = {from: S.y0, to: S.y1, min: RK.min, section: [...S.secs].sort().join(","), section_flag: RK.offHide ? "True" : "False"}; if (S.oset) p.newspaper = [...S.oset].map(i => S.outlets[i]).sort().join(","); return new URLSearchParams(p).toString(); }
+// The route still speaks the earlier API: newspapers go under their old codes, and those it never had (L’Humanité) are left out.
+const rankPapers = () => [...new Set([...S.oset].map(i => legacyCode(S.outlets[i])).filter(Boolean))].sort();
+function rankQ() { const p = {from: S.y0, to: S.y1, min: RK.min, section: [...S.secs].sort().join(","), section_flag: RK.offHide ? "True" : "False"}; if (S.oset) p.newspaper = rankPapers().join(","); return new URLSearchParams(p).toString(); }
 // Either CSV with <score>_mean and <score>_se per person (your route), or JSON with the sums (ngramsci_routes.py).
 // Both become {key, name, n, R: {score: []}, se: {score: []}, E: {score: []} or null}; E is the relative-score baseline.
 function rankTable(t) {
@@ -1338,22 +1405,29 @@ let EXT = EXT_ALL[LANG];
 // years, each cell weighted like the person's own cells. The person's own cells are left out of the baseline
 // (leave-one-out), so 0 means "treated like the other people these papers wrote about that year".
 const BASE = {sums: null, p: null};
-// /baseline: year, newspaper, section, W, S_<score> (CSV or JSON columns), everyone's totals per cell
+// /personnes/reference?resolution=annee: the sums of everyone cited in at least 100 articles, per year × newspaper × section
+// (a cell may come several times: added up). It covers every newspaper the API serves, so it also sets which sections each
+// newspaper has; newspapers it lacks (paused on the site) are no longer offered. Slow (~13 s): AG keeps it for the session.
 function loadBase() {
   if (!BASE.p) {
-    BASE.p = fetchText(API_ROOT + "/baseline").then(t => {
-      t = t.trim(); let d;
-      if (t[0] === "{") d = JSON.parse(t);
-      else { const rows = parseCSV(t), h = rows[0].map(x => x.trim()); d = {};
-        h.forEach((c, j) => { d[c] = rows.slice(1).map(r => r[j]); }); }
-      const need = ["year", "newspaper", "section", "W", "S_valence", "S_extremisme", "S_dynamique"].filter(c => !d[c]);
-      if (need.length) throw new Error(`baseline has no ${need.join(", ")} column`);
-      const sums = new Map();
-      d.year.forEach((y, j) => sums.set(outletIdx(d.newspaper[j], d.section[j]) + "|" + d.section[j] + "|" + (+y),
-        {W: +d.W[j], valence: +d.S_valence[j], extremisme: +d.S_extremisme[j], dynamique: +d.S_dynamique[j]}));
-      refreshOutlets(); BASE.sums = sums;
+    BASE.p = AG.reference("annee").then(({head, rows}) => {
+      const at = c => head.indexOf(c), need = ["periode", "newspaper", "section", "W", ...DK.map(dm => "S_" + dm)].filter(c => at(c) < 0);
+      if (need.length) throw new Error(`personnes/reference has no ${need.join(", ")} column`);
+      const iP = at("periode"), iN = at("newspaper"), iS = at("section"), iW = at("W"), iD = DK.map(dm => at("S_" + dm));
+      const sums = new Map(), secsOf = new Map(), num = v => { const x = +v; return Number.isFinite(x) ? x : 0; };
+      for (const r of rows) {
+        const np = String(r[iN] ?? "").trim(), sec = String(r[iS] ?? "").trim(), y = +String(r[iP] ?? "").trim().slice(0, 4); if (!np || !sec || !y) continue;
+        const o = outletIdx(np, sec), kk = o + "|" + sec + "|" + y;
+        const e = sums.get(kk) || sums.set(kk, {W: 0, valence: 0, extremisme: 0, dynamique: 0}).get(kk);
+        e.W += num(r[iW]); DK.forEach((dm, j) => { e[dm] += num(r[iD[j]]); });
+        (secsOf.get(o) || secsOf.set(o, new Set()).get(o)).add(sec);
+      }
+      const before = JSON.stringify(S.oset ? [...S.oset] : null);
+      S.outlets.forEach((code, o) => S.npSecs.set(code, secsOf.get(o) || new Set()));
+      S.newOutlets = true; refreshOutlets(); BASE.sums = sums;
+      if (JSON.stringify(S.oset ? [...S.oset] : null) !== before) render();   // the newspapers on offer changed
     });
-    BASE.p.catch(e => { console.warn("baseline:", e); BASE.p = null; });
+    BASE.p.catch(e => { console.warn("personnes/reference:", e); BASE.p = null; });
   }
   return BASE.p;
 }
@@ -1470,6 +1544,7 @@ async function drawRanking() {
   document.querySelectorAll("#rk-show button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v === "all") === RK.all)));
   const my = ++RK.tok;
   if (S.oset && !S.oset.size) { box.innerHTML = `<div class="empty">${L("Pick at least one newspaper above.", "Choisissez au moins un journal ci-dessus.")}</div>`; $("rk-sub").textContent = ""; return; }
+  if (S.oset && !rankPapers().length) { box.innerHTML = `<div class="empty">${L("The ranking still comes from the earlier API, which does not have these newspapers.", "Le classement vient encore de l’ancienne API, qui n’a pas ces journaux.")}</div>`; $("rk-sub").textContent = ""; return; }
   if (!RK.cache.has(rankQ())) $("rk-sub").textContent = L("Loading the ranking…", "Chargement du classement…");
   let d;
   try { d = await whileBusy(["rank"], L("Computing the ranking…", "Calcul du classement…"), loadRanking); } catch (e) { if (my !== RK.tok) return; box.innerHTML = "";
@@ -1639,13 +1714,26 @@ const fmt2 = x => !Number.isFinite(x) ? "–" : Math.abs(x) < 0.005 ? "0" : (x >
 // every candidate, every newspaper, monthly cells from `from` on; one request per candidate, kept for the session
 function loadPres(from) {
   if (!PC.cache.has(from)) {
-    const p = Promise.all(CANDS.map(async ([k]) => {
-      const {c, rows} = await fetchCSV({nom: k, from: from.replace("-", "")});
-      if (!c || !rows.length) return [k, null];
-      const R = toCells(rows, c); if (!R.o.length) return [k, null];
-      if (c.nom >= 0 && rows[0][c.nom]) PC.names.set(k, rows[0][c.nom]);
-      return [k, aggregate(R, "month")];
-    })).then(a => { refreshOutlets(); return new Map(a); });
+    const p = (async () => {
+      const pairs = await Promise.all(CANDS.map(async ([k, name]) => [k, await nomOf(k, name)]));
+      const asked = pairs.filter(x => x[1]), opt = {resolution: "mois", from: from.replace("-", "")};
+      // one call for all of them; past 100,000 rows (400), one call each
+      let parts;
+      try { parts = [await AG.personnes(asked.map(x => x[1]), opt)]; }
+      catch (e) { if (e.status !== 400) throw e; parts = await Promise.all(asked.map(x => AG.personnes(x[1], opt))); }
+      const out = new Map(CANDS.map(([k]) => [k, null]));
+      for (const t of parts) {
+        const {c, rows} = withCols(t, false); if (!c) continue;
+        for (const [k, nom] of asked) {
+          const mine = rows.filter(r => (c.nom >= 0 && key(r[c.nom] || "") === key(nom)) || (c.key >= 0 && key(r[c.key] || "") === key(k)));
+          if (!mine.length) continue;
+          const R = toCells(mine, c); if (!R.o.length) continue;
+          if (c.nom >= 0 && mine[0][c.nom]) PC.names.set(k, mine[0][c.nom]);
+          out.set(k, aggregate(R, "month"));
+        }
+      }
+      refreshOutlets(); return out;
+    })();
     p.catch(() => PC.cache.delete(from));
     PC.cache.set(from, p);
   }
@@ -2080,39 +2168,41 @@ $("chips").addEventListener("click", e => { const b = e.target.closest("button[d
 
 // search
 let sugg = [], active = -1;
-// Every typed word must start a word of the name ("jean-l mél"); if that gives fewer than 10, names that merely
-// contain the letters typed, spaces ignored, come next ("lepen", "lench"). Most covered first in each group.
-function search(q) {
-  const k = key(q); if (!k || !S.index) return [];
-  const toks = k.split(" "), flat = k.replace(/ /g, ""), out = [], seen = new Set();
-  for (const e of S.index.names) {
-    if (S.sel.includes(e[0])) continue;
-    const words = e[0].split(" ");
-    if (!toks.every(t => words.some(w => w.startsWith(t)))) continue;
-    out.push(e); seen.add(e[0]); if (out.length >= 10) break;
-  }
-  if (out.length < 10 && flat.length >= 3) for (const e of S.index.names) {
-    if (seen.has(e[0]) || S.sel.includes(e[0]) || !e[0].replace(/ /g, "").includes(flat)) continue;
-    out.push(e); if (out.length >= 10) break;
-  }
-  // any name can be looked up in the API, even one missing from the index
-  if (k.length >= 3 && !S.sel.includes(k) && !out.some(e => e[0] === k)) out.push([k, q.trim(), null, null, [], 1]);
-  return out;
+// Names come from /personnes/noms as you type: every word, or the start of a word, in any order, most mentioned first.
+// When that gives fewer than 10, a second, slower call (approfondie=1) adds names that contain the letters in the middle of a word.
+function nameRows({head, rows}) {
+  const h = head.map(x => x.toLowerCase()), ki = h.indexOf("key"), ni = h.indexOf("nom"), nn = h.indexOf("n");
+  return rows.filter(r => r[ki] || r[ni]).map(r => { const nom = r[ni] || r[ki], k = r[ki] || key(nom); rememberNom(k, nom);
+    return [k, nom, nn >= 0 && r[nn] !== "" && Number.isFinite(+r[nn]) ? +r[nn] : null, null, []]; });
 }
+let sTok = 0, sTimer = 0;
+function search(q) {
+  const my = ++sTok, k = key(q); clearTimeout(sTimer); S.searchErr = null;
+  if (k.replace(/ /g, "").length < 2) { sugg = []; active = -1; S.searchDone = my; showSugg(); return; }
+  const show = list => { if (my !== sTok) return false; sugg = list.filter(e => !S.sel.includes(e[0])).slice(0, 10); active = sugg.length ? 0 : -1; showSugg(); return true; };
+  sTimer = setTimeout(async () => {
+    let out;
+    try { out = nameRows(await AG.noms(q.trim(), {limite: 12})); } catch (e) { if (my === sTok) { S.searchErr = e.message; S.searchDone = my; show([]); } return; }
+    S.searchDone = my; if (!show(out) || out.length >= 10 || k.replace(/ /g, "").length < 3) return;
+    try { const more = nameRows(await AG.noms(q.trim(), {limite: 12, approfondie: true}));
+      for (const e of more) if (!out.some(x => x[0] === e[0])) out.push(e); show(out); } catch (e) {}
+  }, 150);
+}
+const my_done = () => !sTimer || S.searchDone === sTok;
 function showSugg() {
   const ul = $("suggest"), q = $("q");
   if (!sugg.length) { ul.hidden = true; q.setAttribute("aria-expanded", "false");
-    if (q.value.trim()) { ul.innerHTML = `<li aria-disabled="true"><span class="alt">${!S.index ? L("The name list is still loading…", "La liste des noms se charge…")
-      : L("No name in the list matches: type at least 3 letters to look it up", "Aucun nom de la liste ne correspond : tapez au moins 3 lettres pour le chercher")}</span></li>`; ul.hidden = false; } return; }
+    if (key(q.value).replace(/ /g, "").length >= 2 && my_done()) { ul.innerHTML = `<li aria-disabled="true"><span class="alt">${esc(S.searchErr ? L(`The search failed (${S.searchErr}).`, `La recherche a échoué (${S.searchErr}).`)
+      : L("No name matches.", "Aucun nom ne correspond."))}</span></li>`; ul.hidden = false; } return; }
   ul.innerHTML = sugg.map((e, i) => e[5] ? `<li role="option" id="opt${i}" aria-selected="${i === active}" data-k="${esc(e[0])}"><span>${L("Look up", "Chercher")} « ${esc(e[1])} »</span><span class="n">${L("every name", "tous les noms")}</span></li>` : `<li role="option" id="opt${i}" aria-selected="${i === active}" data-k="${esc(e[0])}"><span>${esc(e[1])}${Array.isArray(e[4]) && e[4].length ? ` <span class="alt">· ${esc(String(e[4][0]))}</span>` : ""}</span><span class="n">${e[2] != null ? nf.format(e[2]) + " art." : ""}</span></li>`).join("");
   // without the list, say why, so a broken /names_portraits does not just look like a search that finds nothing
-  if (S.noIndex) ul.insertAdjacentHTML("afterbegin", `<li aria-disabled="true"><span class="alt">${esc(L(`The name list did not load (${S.namesErr || S.noIndex}): type a full name to look it up.`, `La liste des noms ne s’est pas chargée (${S.namesErr || S.noIndex}) : tapez un nom complet pour le chercher.`))}</span></li>`);
   ul.hidden = false; q.setAttribute("aria-expanded", "true");
   if (active >= 0) q.setAttribute("aria-activedescendant", "opt" + active); else q.removeAttribute("aria-activedescendant");
 }
 function qmsg(t) { const m = $("qmsg"); m.textContent = t || ""; m.hidden = !t; clearTimeout(qmsg.t); if (t) qmsg.t = setTimeout(() => { m.hidden = true; }, 8000); }
 async function pick(k, label) {
   if (!k || S.sel.includes(k) || S.sel.length >= MAXP) return;
+  const e = sugg.find(x => x[0] === k); if (e) register(e[0], e[1], e[2]);
   $("q").value = ""; sugg = []; active = -1; showSugg();
   if (!S.byKey.has(k)) {   // not in the index: ask the API first
     const who = label || k; qmsg(L(`Looking up « ${who} »…`, `Recherche de « ${who} »…`));
@@ -2123,7 +2213,7 @@ async function pick(k, label) {
   }
   S.sel.push(k); render();
 }
-const suggest = () => { sugg = search($("q").value); active = sugg.length ? 0 : -1; showSugg(); };
+const suggest = () => search($("q").value);
 $("q").addEventListener("input", suggest);
 // coming back to a box that still holds text shows its suggestions again
 $("q").addEventListener("focus", () => { if ($("q").value.trim()) suggest(); });
@@ -2173,8 +2263,8 @@ for (const id of ["y0", "y1"]) $(id).addEventListener("input", () => {
 });
 $("yreset").addEventListener("click", () => setPeriod(S.Y0, S.Y1));
 
-const oname = o => OUTLET_NAMES[o] || o;
-const mainSet = () => new Set(MAIN.filter(o => S.outlets.includes(o)).map(o => S.outlets.indexOf(o)));
+const oname = o => OUTLET_NAMES[o] || ONAME.get(sq(o)) || String(o).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const mainSet = () => new Set(MAIN.map(findOutlet).filter(i => i >= 0));
 // Newspapers offered: those with at least one picked section (a newspaper /newspapers_portraits did not list counts as having them all).
 // S.osel is what the user ticked, kept across section changes; S.oset is its part among the newspapers offered (null: all of them).
 const hasSec = o => { const ss = S.npSecs.get(S.outlets[o]); return !ss || [...S.secs].some(x => ss.has(x)); };
@@ -2185,7 +2275,7 @@ function renderSChips() {
 }
 function renderOChips() {
   const av = availSet(), on = o => av.has(S.outlets.indexOf(o));
-  const main = MAIN.filter(o => S.outlets.includes(o) && on(o));
+  const main = MAIN.map(findOutlet).filter(i => i >= 0).map(i => S.outlets[i]).filter(on);
   const rest = S.outlets.filter(o => !main.includes(o) && on(o)).sort((a, b) => oname(a).localeCompare(oname(b), "fr"));
   $("ochips").innerHTML = [...main, ...rest].map(o => { const i = S.outlets.indexOf(o);
     return `<button type="button" class="ochip" data-i="${i}" aria-pressed="${S.osel.has(i)}">${esc(oname(o))}</button>`; }).join("");
@@ -2195,12 +2285,13 @@ function refreshOutlets() {
   renderSChips(); setOutlets(S.osel, false, false);
 }
 function outletUI() {
-  S.secs = new Set([...S.secs].filter(x => S.secAll.includes(x)));
+  // sections arrive with the data: the saved ones stay offered meanwhile
+  S.secAll = [...new Set([...S.secAll, ...S.secs])].sort(secOrder);
   if (!S.secs.size) S.secs = new Set([S.secAll.includes("politique") ? "politique" : S.secAll[0]]);
   renderSChips();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(LS_OUT) || "null"); } catch (e) {}
-  const init = Array.isArray(saved) ? new Set(saved.filter(o => S.outlets.includes(o)).map(o => S.outlets.indexOf(o)))
-    : MAIN.some(o => S.outlets.includes(o)) ? mainSet() : new Set(S.outlets.map((_, i) => i));
+  const init = Array.isArray(saved) ? new Set(saved.map(findOutlet).filter(i => i >= 0))
+    : mainSet().size ? mainSet() : new Set(S.outlets.map((_, i) => i));
   setOutlets(init, false, false);
 }
 function setOutlets(on, save = true, draw = true) {
@@ -2236,8 +2327,7 @@ function setTheme(t, save = true) {
 (() => { let t = "light"; try { const v = localStorage.getItem("pp-theme"); if (v === "dark" || v === "light") t = v; } catch (e) {} setTheme(t, false); })();
 $("theme").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTheme(b.dataset.v); });
 
-const statusText = () => S.noIndex ? L(`No name index (${S.noIndex}): the search looks names up directly in the API.`, `Pas d’index des noms (${S.noIndex}) : la recherche interroge directement l’API.`)
-  : L(`${nf.format(S.nNames)} names indexed.`, `${nf.format(S.nNames)} noms indexés.`);
+const statusText = () => L("Names are looked up in the Agora API as you type.", "Les noms sont cherchés dans l’API Agora au fil de la frappe.");
 const FR = {
   "Each person across newspapers": "Chaque personne, d’un journal à l’autre", "People compared across newspapers": "Les personnes comparées, journal par journal",
   "Le Monde 1944–2026 · politics sections of 32 French news sites 2008–2026": "Le Monde 1944–2026 · rubriques politiques de 32 sites d’information français 2008–2026",
@@ -2295,13 +2385,13 @@ function start(ix) {
   for (const id of ["y0", "y1"]) { $(id).min = S.Y0; $(id).max = S.Y1; }
   $("y0").value = S.y0; $("y1").value = S.y1; syncYr();
   outletUI();
-  S.sel = S.noIndex ? DEFAULT.slice() : DEFAULT.filter(k => S.byKey.has(k));
+  DEFAULT.forEach((k, i) => register(k, DEFAULT_NAMES[i], null)); S.sel = DEFAULT.slice();
   S.nNames = ix.names.length; $("status").textContent = statusText();
   if (document.activeElement === $("q") && $("q").value.trim()) suggest();
   setTab(location.hash.slice(1));
+  // the reference (~13 s) gives relative scores and the full list of newspapers and sections: fetched once, in the background
+  setTimeout(() => loadBase().catch(() => {}), 1500);
 }
-// Start-up: /newspapers_portraits gives the newspapers and their sections; /names_portraits feeds the search box
-// (site/index.json is a fallback; without either, names are looked up in the API one by one).
 const NAMES_URL = API_ROOT + "/names_portraits", NEWS_URL = API_ROOT + "/newspapers_portraits";
 async function fetchText(u) { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }
 // CSV "newspaper,sections", the sections comma-separated inside one quoted field
@@ -2352,13 +2442,9 @@ function saneYears(y) {
   const lo = okYear(a) ? a : YEAR_FLOOR, hi = okYear(b) ? Math.min(b, YEAR_CEIL()) : YEAR_CEIL();
   return lo <= hi ? [lo, hi] : [YEAR_FLOOR, YEAR_CEIL()];
 }
-Promise.allSettled([fetchText(NAMES_URL).then(toIndex), loadNewspapers()]).then(([ix, np]) => {
-  if (np.status === "rejected") { console.warn("newspapers_portraits:", np.reason); S.outlets = []; S.npSecs = new Map(); }
-  if (ix.status === "fulfilled") return start(ix.value);
-  console.warn("names_portraits:", ix.reason);
-  S.namesErr = ix.reason.message;
-  getJSON(DATA + "index.json").then(start, () => { S.noIndex = `${NAMES_URL}: ${ix.reason.message}`; start({names: [], years: [1944, new Date().getFullYear()]}); });
-});
+// Start-up: no name list to download any more (the search asks /personnes/noms); the newspapers are those written in this page,
+// corrected and completed by the data as it arrives, and by /personnes/reference.
+start({names: [], years: [YEAR_FLOOR, YEAR_CEIL()]});
 })();
 </script>
 </body>
